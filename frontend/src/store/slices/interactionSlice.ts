@@ -1,0 +1,9 @@
+import { createSlice, PayloadAction } from "@reduxjs/toolkit"
+import type { Interaction } from "../../types"
+
+interface InteractionsState { items: Interaction[]; selected: Interaction | null; total: number; page: number; pageSize: number; totalPages: number; loading: boolean; error: string | null }
+const initialState: InteractionsState = { items: [], selected: null, total: 0, page: 1, pageSize: 20, totalPages: 0, loading: false, error: null }
+
+const interactionsSlice = createSlice({ name: "interactions", initialState, reducers: { setLoading(state, action: PayloadAction<boolean>) { state.loading = action.payload }, setItems(state, action: PayloadAction<{ items: Interaction[]; total: number; page: number; pageSize: number; totalPages: number }>) { state.items = action.payload.items; state.total = action.payload.total; state.page = action.payload.page; state.pageSize = action.payload.pageSize; state.totalPages = action.payload.totalPages }, setSelected(state, action: PayloadAction<Interaction | null>) { state.selected = action.payload }, addItem(state, action: PayloadAction<Interaction>) { state.items.unshift(action.payload); state.total += 1 }, updateItem(state, action: PayloadAction<Interaction>) { const idx = state.items.findIndex(i => i.id === action.payload.id); if (idx >= 0) state.items[idx] = action.payload; if (state.selected?.id === action.payload.id) state.selected = action.payload }, removeItem(state, action: PayloadAction<string>) { state.items = state.items.filter(i => i.id !== action.payload); state.total -= 1 }, setError(state, action: PayloadAction<string | null>) { state.error = action.payload } } })
+export const { setLoading, setItems, setSelected, addItem, updateItem, removeItem, setError } = interactionsSlice.actions
+export default interactionsSlice.reducer

@@ -1,0 +1,88 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: healthcare-crm-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: Suri@1234
+      MYSQL_DATABASE: assessment
+      MYSQL_USER: root
+      MYSQL_PASSWORD: Suri@1234
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./../database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pSuri@1234"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - crm-network
+
+  backend:
+    build:
+      context: ../
+      dockerfile: docker/backend.Dockerfile
+    container_name: healthcare-crm-backend
+    restart: always
+    environment:
+      DATABASE_URL: mysql+pymysql://root:Suri@1234@mysql:3306/assessment
+      SECRET_KEY: healthcare-crm-super-secret-key-change-in-production-min-32-chars-2024
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      PRIMARY_MODEL: gemma2-9b-it
+      FALLBACK_MODEL: llama-3.3-70b-versatile
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../backend:/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - crm-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: ../
+      dockerfile: docker/frontend.Dockerfile
+    container_name: healthcare-crm-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - crm-network
+
+  adminer:
+    image: adminer:latest
+    container_name: healthcare-crm-adminer
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: mysql
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - crm-network
+
+volumes:
+  mysql_data:
+
+networks:
+  crm-network:
+    driver: bridge
